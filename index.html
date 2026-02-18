@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OCI 資格試験対策クイズ (ランダム出題)</title>
+<style>
+    body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background-color: #f0f2f5;
+        color: #333;
+        margin: 0;
+        padding: 20px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+    }
+    #quiz-container {
+        background-color: #ffffff;
+        border-radius: 10px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        width: 100%;
+        max-width: 800px;
+        padding: 30px;
+        box-sizing: border-box;
+    }
+    h1 {
+        color: #0d5a99;
+        text-align: center;
+        margin-bottom: 20px;
+    }
+    #progress-container {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+    }
+    #question-number {
+        font-size: 1.2em;
+        font-weight: bold;
+        color: #555;
+    }
+    #score-container {
+        font-size: 1.2em;
+        font-weight: bold;
+        color: #0d5a99;
+    }
+    #question {
+        font-size: 1.4em;
+        margin-bottom: 25px;
+        line-height: 1.6;
+        font-weight: 500;
+    }
+    #choices {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+    }
+    .choice {
+        background-color: #f8f9fa;
+        border: 2px solid #dee2e6;
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 15px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        font-size: 1.1em;
+    }
+    .choice:hover {
+        background-color: #e9ecef;
+        border-color: #adb5bd;
+    }
+    .choice.correct {
+        background-color: #d1e7dd;
+        border-color: #0f5132;
+        color: #0f5132;
+        font-weight: bold;
+    }
+    .choice.incorrect {
+        background-color: #f8d7da;
+        border-color: #842029;
+        color: #842029;
+        font-weight: bold;
+    }
+    .choice.disabled {
+        pointer-events: none;
+    }
+    #note {
+        margin-top: 15px;
+        font-style: italic;
+        color: #6c757d;
+    }
+    #feedback {
+        margin-top: 20px;
+        font-size: 1.2em;
+        font-weight: bold;
+        text-align: center;
+    }
+    #controls {
+        text-align: center;
+        margin-top: 30px;
+    }
+    #next-btn {
+        background-color: #0d5a99;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        padding: 12px 25px;
+        font-size: 1.1em;
+        cursor: pointer;
+        transition: background-color 0.3s;
+        display: none;
+    }
+    #next-btn:hover {
+        background-color: #0a4a80;
+    }
+    #results-container {
+        text-align: center;
+    }
+    #results-container h2 {
+        font-size: 2em;
+        color: #0d5a99;
+    }
+    #results-container p {
+        font-size: 1.5em;
+    }
+    #restart-btn {
+         background-color: #0d5a99;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        padding: 12px 25px;
+        font-size: 1.1em;
+        cursor: pointer;
+        transition: background-color 0.3s;
+        margin-top: 20px;
+    }
+    /* --- スマホ対応用 --- */
+    @media (max-width: 768px) {
+        body {
+            padding: 10px;
+        }
+        #quiz-container {
+            padding: 20px;
+            min-height: calc(100vh - 20px); 
+            border-radius: 0;
+        }
+        h1 {
+            font-size: 1.6em;
+        }
+        #question {
+            font-size: 1.2em;
+        }
+        .choice {
+            font-size: 1em;
+            padding: 12px;
+        }
+        #controls {
+            margin-top: 20px;
+        }
+    }
+</style>
+</head>
+<body>
+
+<div id="quiz-container">
+    <h1>OCI 資格試験対策クイズ</h1>
+    <div id="quiz-content" style="display:none;">
+        <div id="progress-container">
+            <span id="question-number"></span>
+            <span id="score-container"></span>
+        </div>
+        <p id="question"></p>
+        <ul id="choices"></ul>
+        <p id="note"></p>
+        <div id="feedback"></div>
+        <div id="controls">
+            <button id="next-btn">次の問題へ</button>
+        </div>
+    </div>
+    <div id="results-container" style="display: none;">
+        <h2>クイズ終了！</h2>
+        <p id="final-score"></p>
+        <p id="final-message"></p>
+        <button id="restart-btn">もう一度挑戦する</button>
+    </div>
+</div>
+
+<script>
+const quizzes = [
+    // 問題データ (全58問)
+    {
+        question: "OCIで実行されているインスタンスがあり、インフラストラクチャ・メンテナンス・イベント中にライブ移行できません。スケジュールされたメンテナンス期日より前にインスタンスを事前に再起動しないことを選択した場合にどうなりますか。",
+        choices: [
+            { text: "インスタンスは終了します", correct: false },
+            { text: "14日以内に再起動されるように別の通知が届きます", correct: false },
+            { text: "インスタンスは、再起動されるか、自動的に再構築されます", correct: true },
+            { text: "7日以内に再起動されるように別の通知が届きます", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "OCI Block Volumeサービスでブロックボリュームバックアップからボリュームをリストアすることについて、正しい記述はどれですか。",
+        choices: [
+            { text: "ボリュームは、元のブロックボリュームが存在するのと同じ可用性ドメインにのみリストアできます", correct: false },
+            { text: "ボリュームは、任意の完全バックアップから復元できますが、増分バックアップからは復元できません", correct: false },
+            { text: "手動ブロックボリュームリストアできるボリュームは1つだけです", correct: false },
+            { text: "ブロックボリュームバックアップは、より大きなボリュームサイズにリストアできます", correct: true }
+        ],
+        note: ""
+    },
+    {
+        question: "3つのプロジェクトのメンバーが共有するためのTestコンパートメントを設定します。また、既存の3つの管理者グループすべてに管理者アクセス権を付与する必要もあります。このタスクを実行するためには、どのポリシーを作成しますか。",
+        choices: [
+            { text: "Allow dynamic-group to manage all-resources in compartment Test where request.principal.group.tag.EmployeeGroup.Role='Admin';", correct: false },
+            { text: "Allow any-user to manage all-resources in compartment Test where request.principal.group.tag.EmployeeGroup.Role='Admin';", correct: true },
+            { text: "Allow all-group to manage all-resources in compartment Test where request.principal.group.tag.EmployeeGroup.Role='Admin';", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "デフォルトでは、OCI IAMポリシーは最小権限の原則に従います。この原則は、ポリシーにおいては何を意味するのでしょうか。",
+        choices: [
+            { text: "ポリシーでは、ユーザがタスクを効果的に実行するために必要な最小限のアクセス許可セットのみを提供する必要があります", correct: true },
+            { text: "ポリシーは、テナンシ内のすべてのユーザに対して同一である必要があります", correct: false },
+            { text: "ポリシーは、アクセス権限を簡略化するために、可能なすべての権限を付与する必要があります", correct: false },
+            { text: "ポリシーは、セキュリティを強化するために複雑かつ技術的な方法で記述する必要があります", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "ネットワーク監視用に作成できる2種類の取得フィルタは何ですか",
+        choices: [
+            { text: "VTAP取得フィルタとネットワーク取得フィルタ", correct: false },
+            { text: "フローログ取得フィルタとバケット取得フィルタ", correct: false },
+            { text: "フローログ取得フィルタとトラフィック取得フィルタ", correct: false },
+            { text: "フローログ取得フィルタとVTAP取得フィルタ", correct: true }
+        ],
+        note: ""
+    },
+    {
+        question: "OCIでコンピュート仮想マシン(VM)インスタンスを実行する場合、ビジネスユニットには、VMを起動する前に考慮する必要がある次の要件があります。要件１：VMのデプロイに共有インフラを使用してはならない, 要件２：サーバ全体のライセンスを必要とするノードベースのライセンス要件を満たす。これらの要件を満たすために、どのコンピューティング容量の種類を選択しますか。",
+        choices: [
+            { text: "プリエンプティブル容量", correct: false },
+            { text: "オンデマンド容量", correct: false },
+            { text: "専用容量", correct: true },
+            { text: "予約済容量", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "OCI File Storage Service(FSS)に関する記述のうち、正しいものを2つ選びなさい",
+        choices: [
+            { text: "顧客は、独自のVault暗号化キーを使用して、ファイルシステムのデータを暗号化できます", correct: true },
+            { text: "顧客は、エクスポート・オプションを使用してマウントターゲットへの通信を暗号化できます", correct: false },
+            { text: "マウントターゲットは、デフォルトではOracle管理キーを使用します", correct: false },
+            { text: "ファイルシステムでは、デフォルトでOracle管理のキーが使用されます", correct: true },
+            { text: "マウントターゲット内のファイルシステムとの通信は、HTTPS経由で暗号化されます", correct: false }
+        ],
+        note: "正解は2つあります。"
+    },
+    {
+        question: "OCIは、複数のインスタンス及びアタッチされたBlockVolumeを管理しています。パフォーマンストンコスト効率を最適化するために、ブロックボリュームサービスででタッチされたボリュームパフォーマンスの自動チューニング機能を有効にしました。ボリュームがインスタンスからでタッチされると、ボリュームのパフォーマンスレベルはどうなりますか",
+        choices: [
+            { text: "パフォーマンスレベルは[バランス]に調整されます", correct: false },
+            { text: "パフォーマンスレベルは変わりません", correct: false },
+            { text: "パフォーマンスレベルは、低コスト(0VPU/GB)に調整されます", correct: true },
+            { text: "パフォーマンスレベルは[より高いパフォーマンス]に調整されます", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "動的ルーティング・ゲートウェイ(DRG)にアタッチできるリソースを3つ選んでください",
+        choices: [
+            { text: "リモートピアリング接続", correct: true },
+            { text: "仮想回線", correct: true },
+            { text: "サブネット", correct: false },
+            { text: "VNIC", correct: false },
+            { text: "ローカルピアリング接続", correct: false },
+            { text: "IPSecトンネル", correct: true }
+        ],
+        note: "正解は3つあります。"
+    },
+    {
+        question: "無効なOCI IAMポリシーはどれか",
+        choices: [
+            { text: "to create", correct: true },
+            { text: "to manage", correct: false },
+            { text: "to read", correct: false },
+            { text: "to inspect", correct: false },
+            { text: "to use", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "インスタンスで実行されているアプリケーションがOCIパブリックサービスをコールできるように、インスタンスプリンシパルを設定する必要があります。このセットアップを完了するために必要な手順ではないのはどれですか。",
+        choices: [
+            { text: "一致するルールを持つ動的グループを作成し、サービスに対してAPI呼び出しを行うことができるインスタンスを指定します", correct: false },
+            { text: "認証トークンを生成すると、動的グループ内のインスタンスがAPIで認証できます", correct: true },
+            { text: "アプリケーションとSDKを、動的グループに属するすべてのインスタンスにデプロイします", correct: false },
+            { text: "コンパートメントまたはテナンシ内のサービスにアクセスするための権限を動적グループに付与するポリシーを作成します", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "Standard2.24シェイプおよびOracleLinux８プラットフォームイメージを使用して、インスタンスを起動する予定です。ルートキットやブートキットなど、ファームウェアやオペレーティングシステムで感染する可能性があり、検出が困難な低レベルの脅威からVMインスタンスを保護する必要があります。あなたは何をすべきか。",
+        choices: [
+            { text: "バースト可能なインスタンスを作成します", correct: false },
+            { text: "脆弱性スキャンサービスを使用します", correct: false },
+            { text: "転送中の暗号化を使用します", correct: false },
+            { text: "保護インスタンスを作成します", correct: true }
+        ],
+        note: ""
+    },
+    {
+        question: "OCIが提供するネットワークパスアナライザ(NPA)ツールの主な機能は何ですか",
+        choices: [
+            { text: "接続の問題を診断するために、送信元と宛先の間で実際のトラフィックを送信する", correct: false },
+            { text: "トラフィックパタンに基づいてルーティングパスを動的に調整することにより、ネットワークパフォーマンスを最適化する", correct: false },
+            { text: "ネットワークトラフィックのリアルタイム監視を提供して、セキュリティの脅威や不正アクセスの試みを検出します", correct: false },
+            { text: "ネットワーク構成の収集と分析を行い、接続に影響を与える仮想ネットワーク構成の問題を特定する", correct: true }
+        ],
+        note: ""
+    },
+    {
+        question: "ある金融機関は、高可用性とフォールトトレランスを備えたオンライン取引プラットフォームのアプリケーションアーキテクチャを設計しています。ソリューションアーキテクトは、米国西部リージョンにあるOCIオブジェクトストレージバケットを使用して大量の財務データを格納するようにアプリケーションを構成しました。バケットに格納された財務データは可用性ドメインの1つまたはリージョン全体が停止した場合でも影響を受けません。アーキテクトはコストのかかるサービスの中断を回避し、データの耐久性を確保するために何をするべきか。",
+        choices: [
+            { text: "別のリージョンに新しいオブジェクトストレージバケットを作成し、5日ごとにデータを移動するように利作ウルポリシーを構成する", correct: false },
+            { text: "オブジェクトストレージバケットをブロックボリュームにコピーします", correct: false },
+            { text: "レプリケーションポリシーを作成して、別のOCIリージョンの別のバケットにデータを送信します", correct: true },
+            { text: "スタンダードストレージからアーカイブストレージにデータを定期的に送信するライフサイクルポリシーを作成します", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "OCIのプライベートIPアドレスについて2つの正しい記述はどれですか",
+        choices: [
+            { text: "デフォルトでは、サブネット内のインスタンスのプライマリVNICには、1つのプライマリプライベートIPアドレスがあります", correct: true },
+            { text: "各VNICは、1つのプライベートIPアドレスのみ持つことができる", correct: false },
+            { text: "デフォルトでは、サブネット内のインスタンスのプライマリVNICには、1つのプライマリプライベートIPアドレスと1つのセカンダリプライベートIPアドレスがあります", correct: false },
+            { text: "プライベートIPには、パブリックサブネットに存在する場合、オプションのパブリックIPを割り当てることができます", correct: true }
+        ],
+        note: "正解は2つあります。"
+    },
+    {
+        question: "ファイルシステムを作成し、１GBのファイルを追加します。次に、ファイルシステムのスナップショットを作成します。時間単位の更新サイクルが完了した後、ファイルストレージサービスによって表示される合計meteredBytesは１GBのままです。次にファイルの最初の0.5GBを上書きします。時間単位の更新サイクルが完了した後にファイルストレージサービスによって表示されるmeteredBytesの合計はいくつか。",
+        choices: [
+            { text: "2.5ギガバイト", correct: false },
+            { text: "0.5ギガダイブ", correct: false },
+            { text: "1.5ギガバイト", correct: true },
+            { text: "0.5ギガバイト", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "OCIの2つの稼働クラウドネットワーク(VCN)間でリモートピアリングを確立するために必要なコンポーネントはどれか",
+        choices: [
+            { text: "同じリージョン内に重複しないCIDRを持つ2つのVCN、各VCNにアタッチされた動的ルーティングゲートウェイ", correct: false },
+            { text: "異なるリージョンに重複しないCIDRを持つ2つのVCN、各VCNにアタッチされた動的ルーティングゲートウェイ(DRG)、各DRGのリモートピアリング接続(RPC)、およびRPC間で確立された接続", correct: true },
+            { text: "異なるリージョンで重複しないCIDRを持つ2つのVCN、各VCNにアタッチされた仮想プライベートネットワーク(VPN)ゲートウェイ、およびVPNゲートウェイ間の直接接続", correct: false },
+            { text: "各リージョンに重複しないCIDRをもつ単一のVCN、各VCNにアタッチされた動的ルーティングゲートウェイ(DRG)、およびDRG間の直接接続VPNゲートウェイ間の直接接続", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "OCIプライベートネットワークロードバランサでサポートされている3つのプロトコルはどれですか",
+        choices: [
+            { text: "TCP", correct: true },
+            { text: "ICMP", correct: true },
+            { text: "UDP", correct: true },
+            { text: "HTTP", correct: false },
+            { text: "iSECCI", correct: false },
+            { text: "BGP", correct: false }
+        ],
+        note: "正解は3つあります。"
+    },
+    {
+        question: "OCIファイルシステムのスナップショットに関して正しくない記述はどれですか",
+        choices: [
+            { text: "スナップショットはファイルシステムの一貫性のあるポイントインタイムビューです", correct: false },
+            { text: "最後のスナップショットが作成されてからファイルシステム内で何も変更がない場合でも、新しいスナップショットはより多くのストレージを消費します", correct: true },
+            { text: "スナップショットは、ファイルシステムのルートディレクトリ(.snapshot/name)からアクセスできます", correct: false },
+            { text: "ファイルシステムをクローニングする前に、ファイルシステムに少なくとも1つのスナップショットが存在する必要がある", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "ブロックボリュームが米国西部（フェニックス）リージョンに作成されています。ボリュームのクロスリージョンレプリケーションを有効にし、宛先リージョンとして米国西部（サンノゼ）を選択しました。次に、米国西部（サンノゼ）リージョンのボリュームレプリカから新しいボリュームを作成します。このために必要なアクションはどれか。",
+        choices: [
+            { text: "アクションは必要ありません。デフォルトでは、レプリカはブロックボリュームとして使用できます", correct: false },
+            { text: "レプリカをアクティブ化します", correct: true },
+            { text: "レプリカを開始します", correct: false },
+            { text: "レプリカをトリガーします", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "OCIのファイルシステムレプリケーションについて正しいのはどれですか",
+        choices: [
+            { text: "1つのファイルシステム内のデータを同じリージョン内の別のファイルシステムにのみレプリケートできます", correct: false },
+            { text: "エクスポートされたファイルシステムのみがターゲットファイルシステムとして使用できます", correct: false },
+            { text: "レプリケーションリソースの作成時にレプリケーション間隔を指定することはできません", correct: false },
+            { text: "1つのファイルシステム内のデータを同じリージョンまたは異なるリージョン内の別のファイルシステムにレプリケートできます", correct: true }
+        ],
+        note: ""
+    },
+    {
+        question: "大きなファイル(3TiB)をOCIオブジェクトストレージにアップロードする予定です。アップロード中のネットワーク障害の影響を最小限に抑えたいため、マルチパートアップロード機能を使用することにします。マルチパートアップロードAPIを使用したマルチパートアップロードの実行について、どの2つのステートメントが当てはまりますか",
+        choices: [
+            { text: "オブジェクトを個々のパーツに分割すると、各パーツは50TiBまで大きくなることがあります", correct: true },
+            { text: "オブジェクトをパーツに分解する必要はありません。オブジェクトストレージはオブジェクトをパーツに分割し、すべてのパーツを自動的にアップロードします", correct: false },
+            { text: "すべてのオブジェクトパーツをアップロードした後で、アップロードをコミットする必要はありません", correct: false },
+            { text: "マルチパートのアップロードがまだアクティブである間は、合計数が10,000未満である限り、パートを追加し続けることができます", correct: true }
+        ],
+        note: "正解は2つあります。"
+    },
+    {
+        question: "OCIでサイト間VPNを設定する2つの主な利点は何ですか",
+        choices: [
+            { text: "サイト間VPNを設定すると、顧客は2Gbpsを超える帯域幅を期待できます", correct: false },
+            { text: "サイト間VPNを設定する場合、OCIは冗長VPNトンネルをプロビジョニングします", correct: true },
+            { text: "サイト間VPNを設定すると、一貫したネットワークエクスぺイエンスを提供するプライベート接続が作成されます", correct: false },
+            { text: "サイト間VPNを設定する場合、顧客は静的ルーティングまたは動的ルーティング(BGP)を使用するように構成できます", correct: true }
+        ],
+        note: "正解は2つあります。"
+    },
+    {
+        question: "A社は現在のクラウドプロバイダーを使用して、北米での送信データ転送に消費する7ペタバイト(1ペタバイト=1000テラバイト)のエグレス料金に月額300,000米ドルを費やしています。同社は、利用を減らさずにその費用を大幅に削減しようとしています。OCIへの移行を提案するのは、北米のギガバイト当たりアウトバウンドデータ転送のコストが月額0.0085米ドルだからです。OCIを使用すると、7ペタバイトの送信データ転送に毎月いくら費やすのでしょうか。",
+        choices: [
+            { text: "150000", correct: false },
+            { text: "59415", correct: true },
+            { text: "59500", correct: false },
+            { text: "0", correct: false }
+        ],
+        note: "計算: 7 PB = 7,000 TB = 7,000,000 GB。 最初の10TBは無料なので、課金対象は 7,000,000 - 10,000(GB) = 6,990,000 GB。 6,990,000 GB * $0.0085/GB = $59,415"
+    },
+    {
+        question: "ネットワークアーキテクトとして、オンプレミスデータセンターからアッシュバーンリージョンの仮想クラウドネットワーク(VCN)への完全な冗長接続を作成する任務を負っています。この要件を満たす記述はどの2つか。",
+        choices: [
+            { text: "単一のオンプレミスCPEからサイト間VPNを構成します", correct: false },
+            { text: "アッシュバーンリージョンへの2つのFastConnect仮想回線を構成し、オンプレミスの異なるハードウェアで終端します", correct: true },
+            { text: "アッシュバーンリージョンへの1つのFastConnect仮想回線を構成し、アッシュバーンリージョンへのサイト間VPNを構成します", correct: true },
+            { text: "1つのFastConnect仮想回線をアッシュバーンリージョンに構成し、2番目のFastConnect仮想回線をフェニックスリージョンに構成します", correct: false }
+        ],
+        note: "正解は2つあります。"
+    },
+    {
+        question: "サードパーティAPIを持つカスタムアプリケーションを使用して、OCIテナンシでホストされているアプリケーションおよびデータを管理しています。サードパーティAPIはOCIの署名ベースの認証をサポートしていませんが、OCIリソースと通信する必要があります。これを確実に行うには、どの認証オプションを使用すべきですか。",
+        choices: [
+            { text: "OCIユーザ名およびパスワード", correct: false },
+            { text: "認証トークン", correct: true },
+            { text: "API署名キー", correct: false },
+            { text: "2048ビットアルゴリズムのSSHキーペア", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "サードパーティAPIを持つカスタム・アプリケーションを使用して、OCIテナンシでホストされているアプリケーションおよびデータを管理しています。サードパーティAPIはOCIの署名ベースの認証をサポートしていませんが、OCIリソースと通信する必要があります。これを確実に行うには、どの認証方法を使用すべきですか。",
+        choices: [
+            { text: "2048ビットアルゴリズムのSSHキー・ペア", correct: false },
+            { text: "OCIユーザー名およびパスワード", correct: false },
+            { text: "認証トークン", correct: true },
+            { text: "API署名キー", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "OCIをオブジェクトストレージサービスについて正しくない記述はどれか",
+        choices: [
+            { text: "オブジェクトストレージに保存されるデータの不変オプションは、保持ルールを通じて設定できます", correct: false },
+            { text: "オブジェクトストレージリソースはテナンシ―間で共有できます", correct: true },
+            { text: "オブジェクトのバージョン管理は名前空間レベルで有効になります", correct: false },
+            { text: "オブジェクトライフサイクルルールを使用して、オブジェクトをアーカイブまたは削除できます", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "OCI Confidential Computing の主な機能と利点を正確に説明している記述はどれですか。",
+        choices: [
+            { text: "高度なルーティングアルゴリズムを通じてネットワークパフォーマンスを最適化します。", correct: false },
+            { text: "分散ファイルシステムを使用して、データを安全に保存および取得できるようになります。", correct: false },
+            { text: "使用中のデータとそのデータを処理するアプリケーションを暗号化して分離します。", correct: true },
+            { text: "自動スケーラビリティと負荷分散機能を提供します。", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "Oracle Cloud Infrastructure（OCI）仮想クラウドネットワーク（VCN）の作成に使用できる有効な RFC 1918 CIDR プレフィックスは次のどれですか。",
+        choices: [
+            { text: "0.0.0.0/0", correct: false },
+            { text: "10.0.0.0/8", correct: true },
+            { text: "192.168.0.0/16", correct: true },
+            { text: "192.268.0.0/24", correct: false }
+        ],
+        note: "正解は2つあります。"
+    },
+    {
+        question: "Network Visualizer ツールは、OCI の仮想ネットワークインフラストラクチャの管理に役立つのはなぜですか。",
+        choices: [
+            { text: "選択したリージョンとテナンシー内のすべての VCN のトポロジを視覚化します。", correct: true },
+            { text: "ネットワークトラフィックのリアルタイム監視を提供します。", correct: false },
+            { text: "物理ネットワークコンポーネントに関する詳細情報を提供します。", correct: false },
+            { text: "ネットワークパフォーマンスメトリックに関する自動レポートを生成します。", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "予定されているメンテナンスの期間前にインスタンスを事前に再起動しないことを選択した場合、どうなるでしょうか。",
+        choices: [
+            { text: "今後 14 日以内に再起動するように求める別の通知が届きます。", correct: false },
+            { text: "インスタンスは終了します。", correct: false },
+            { text: "インスタンスは再起動して移行されるか、その場で再構築されます。", correct: true },
+            { text: "今後 7 日以内に再起動するように求める別の通知が届きます。", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "読み取り専用権限を持つ DB システムの FSS へのアクセスをどのように許可しますか。",
+        choices: [
+            { text: "READ_ONLY アクセスを許可する NFS エクスポートオプションを作成します。", correct: true },
+            { text: "セキュリティリストを変更して、ステートフルインバウンドルールを許可します。", correct: false },
+            { text: "セキュリティリストを変更して、ステートレスインバウンドルールを許可します。", correct: false },
+            { text: "DB システムのインスタンスのプリンシパルを作成します。", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "既存のドメインを Oracle Cloud Infrastructure（OCI）DNS サービスに委任することに関して正しい記述はどれですか。",
+        choices: [
+            { text: "すべてのドメインは、DYN 経由で OCI DNS に委任できます。", correct: false },
+            { text: "ドメインは、ドメインレジストラのセルフサービスポータルから OCI DNS に委任できます。", correct: true },
+            { text: "ドメインは、FastConnect パートナーを介して OCI DNS に委任できます。", correct: false },
+            { text: "ドメインは、独自のサービス ポータルから OCI DNS に自己委任できます。", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "無効な Oracle Cloud Infrastructure（OCI）Identity and Access Management（IAM）ポリシーはどれですか。",
+        choices: [
+            { text: "動的グループ「Default/FrontEnd」がコンパートメント Project-A 内のインスタンス ファミリを管理できるようにします。", correct: false },
+            { text: "グループ「Default/A-Admins」がコンパートメント Project-A 内のすべてのリソースを管理できるようにします。", correct: false },
+            { text: "any-user がテナンシー内のユーザーを管理できるようにします。", correct: true },
+            { text: "グループ「Default/A-Developers」がコンパートメント Project-A にボリュームを作成できるようにします。", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "OCI のインスタンス構成とインスタンス プールについて正しい記述はどれですか。",
+        choices: [
+            { text: "複数のインスタンス プールで同じインスタンス構成を再利用することはできません。", correct: false },
+            { text: "インスタンス構成は、どのインスタンス プールにも関連付けられていない場合にのみ削除できます。", correct: true },
+            { text: "インスタンス プールには複数のインスタンス構成を関連付けることができます。", correct: false },
+            { text: "インスタンス構成がインスタンス プールに関連付けられている場合は削除できます。", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "Oracle Cloud Infrastructure（OCI）が提供する Network Path Analyzer（NPA）ツールの主な機能は何ですか。",
+        choices: [
+            { text: "ネットワーク構成を収集して分析し、接続に影響を与える仮想ネットワーク構成の問題を特定します。", correct: true },
+            { text: "トラフィックパターンに基づいてルーティングパスを動的に調整することでネットワークパフォーマンスを最適化します。", correct: false },
+            { text: "接続の問題を診断するために、送信元と宛先の間で実際のトラフィックを送信します。", correct: false },
+            { text: "セキュリティ上の脅威や不正アクセスの試みを検出するためにネットワークトラフィックをリアルタイムで監視します。", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "ある企業は、オンプレミスのプラットフォーム向けに、高可用性とフォールトトレランスを備えたアプリケーションアーキテクチャを設計しています。コスト効率の良いサービスで耐久性が高く、データの永続性を確保するために、アーキテクトは何をすべきでしょうか。",
+        choices: [
+            { text: "別のリージョンに新しい Object Storage バケットを作成し、クロスリージョンレプリケーション ポリシーを構成します。", correct: false },
+            { text: "単一リージョン内のバケットにデータを送信するためのレプリケーション ポリシーを作成します。", correct: true },
+            { text: "標準ストレージからアーカイブストレージを定期的に送信するためのライフサイクル ポリシーを作成します。", correct: false },
+            { text: "オブジェクトストレージ バケットをブロック ボリュームにコピーします。", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "データベースサーバーと OCI オブジェクトストレージ間の通信が安全であることを確保するには、どの OCI 機能を使用する必要がありますか。",
+        choices: [
+            { text: "ローカルピアリングゲートウェイを使用する", correct: false },
+            { text: "NAT ゲートウェイを使用する", correct: false },
+            { text: "VPN ゲートウェイを使用する", correct: false },
+            { text: "サービスゲートウェイを使用する", correct: true }
+        ],
+        note: ""
+    },
+    {
+        question: "Oracle Cloud Infrastructure（OCI）のプライベート IP アドレスについて正しい記述はどれですか。（2 つ選択）",
+        choices: [
+            { text: "デフォルトでは、プライマリ VNIC には、プライマリプライベート IP アドレスが 1 つ割り当てられます。", correct: false },
+            { text: "各 VNIC にはプライベート IP アドレスを 1 つだけ設定できます。", correct: false },
+            { text: "サブネットは、サブネット内のインスタンスのプライマリ VNIC には 1 つのプライマリプライベート IP アドレスを割り当てます。", correct: true },
+            { text: "プライベート IP は、パブリックサブネット内に存在する場合、オプションでパブリック IP アドレスを持つことができます。", correct: true }
+        ],
+        note: "正解は2つあります。"
+    },
+    {
+        question: "すべてのインスタンスにカーネル セキュリティ更新を適用するには、どの OCI サービスを使用しますか。",
+        choices: [
+            { text: "コンテナレジストリ", correct: false },
+            { text: "データセーフ", correct: false },
+            { text: "アーティファクトレジストリ", correct: false },
+            { text: "OS管理サービス", correct: true }
+        ],
+        note: ""
+    },
+    {
+        question: "Oracle Cloud Infrastructure（OCI）プライベート ネットワーク ロード バランサでサポートされている 3 つのプロトコルはどれですか。",
+        choices: [
+            { text: "ICMP", correct: true },
+            { text: "UDP", correct: true },
+            { text: "iSCSI", correct: false },
+            { text: "TCP", correct: true },
+            { text: "HTTP", correct: false },
+            { text: "BGP", correct: false }
+        ],
+        note: "正解は3つあります。"
+    },
+    {
+        question: "どのトラフィック管理ステアリング ポリシーが、エンドユーザーの地理的な場所に基づいて DNS トラフィックの分散を提供しますか。",
+        choices: [
+            { text: "地理的位置情報ステアリング", correct: true },
+            { text: "ASN ステアリング", correct: false },
+            { text: "IP プレフィックスステアリング", correct: false },
+            { text: "近接ステアリング", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "Oracle Cloud Infrastructure（OCI）ブロック・ボリューム・サービスのブロック・ボリューム・バックアップからボリュームをリストアすることに関して正しい記述はどれですか。",
+        choices: [
+            { text: "ボリュームは完全なボリューム バックアップから復元できますが、増分バックアップからは復元できません。", correct: false },
+            { text: "ブロック ボリューム バックアップからより大きなボリューム サイズに復元できます。", correct: true },
+            { text: "増分ブロック ボリューム バックアップからは 1 つのボリュームのみを復元できます。", correct: false },
+            { text: "ボリュームは、元のブロック ボリュームが存在するのと同じ可用性ドメインのみにリストアできます。", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "データベース インスタンスを別のコンパートメントに移動すると、ユーザー アクセスにどのような影響がありますか。",
+        choices: [
+            { text: "IAM ポリシーはコンパートメントに関連付けられていません。", correct: false },
+            { text: "すべてのユーザーのアクセスが取り消されます。", correct: true },
+            { text: "コンパートメントはリソースの移動を防ぎます。", correct: false },
+            { text: "コンパートメントは IAM ポリシーの対象外です。", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "OCI リージョン間レイテンシ ダッシュボードは、データ転送とバックアップ戦略の最適化に役立つのはなぜですか。",
+        choices: [
+            { text: "レイテンシ スナップショットの現在のビューと履歴ビューを提供します。", correct: true },
+            { text: "特定のアプリケーション内のレイテンシの問題をトラブルシューティングするために設計されています。", correct: false },
+            { text: "テナンシーのワークロードに関するリアルタイム データを提供します。", correct: false },
+            { text: "独自のテナンシー内のレイテンシのみに焦点を当てます。", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "組織はどのようにしてサードパーティ アプリケーションに特定の OCI リソースへのアクセスを安全に許可できるでしょうか。",
+        choices: [
+            { text: "アプリケーションで OAuth 2.0 を実装することで", correct: false },
+            { text: "テナントへのフル アクセスを許可する IAM ポリシーを作成することにより", correct: false },
+            { text: "インスタンス プリンシパルを利用するようにアプリケーションを構成することにより", correct: true },
+            { text: "OCI 管理者のユーザー資格情報を共有することにより", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "どの記述が一時的なプリンシパルを正確に説明していますか。",
+        choices: [
+            { text: "一時プリンシパルは、リソースに付与される一時的な資格情報です。", correct: true },
+            { text: "一時プリンシパルは動的グループの別名です。", correct: false },
+            { text: "一時プリンシパルは、有効期間が制限されたユーザー アカウントです。", correct: false },
+            { text: "一時的なプリンシパルは、長期間有効なサービス アカウントを表します。", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "OCI のインスタンス構成とインスタンス プールについて正しい記述はどれですか。",
+        choices: [
+            { text: "インスタンス構成がインスタンス プールに関連付けられている場合は削除できます。", correct: false },
+            { text: "複数のインスタンス プールで同じインスタンス構成を再利用することはできません。", correct: false },
+            { text: "インスタンス構成は、どのインスタンス プールにも関連付けられていない場合にのみ削除できます。", correct: true },
+            { text: "インスタンス プールには複数のインスタンス構成を関連付けることができます。", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "Oracle Cloud Infrastructure（OCI）インスタンスのセットを複製する方法について説明します。複数でインストールされているソフトウェアだけでなく、OCI テナント内で手動で構成したインスタンスがある場合、その配置オプションを使用して、新しい環境のためにこのタスクを達成できますか。",
+        choices: [
+            { text: "カスタム イメージを作成し、それを新しいインスタンスのテンプレートとして使用します。", correct: true },
+            { text: "ブート ボリュームを複製し、サードパーティのツールを使用してインストールされたカスタマイズします。", correct: false },
+            { text: "起動のイメージを作成し、それを新しいインスタンスのテンプレートとして使用します。", correct: false },
+            { text: "OCI マーケットプレイスから画像を選択します。", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "どの Oracle Cloud Infrastructure（OCI）Identity and Access Management（IAM）ポリシーが無効ですか。",
+        choices: [
+            { text: "テナント内のユーザーを任意のユーザーに検索できるようにします。", correct: true },
+            { text: "グループ Admins にコンパートメント Project-A 内のすべてのリソースの管理を許可します。", correct: false },
+            { text: "グループ A-Developers がコンパートメント Project-A にボリュームを作成できるようにします。", correct: false },
+            { text: "動的グループ FrontEnd がコンパートメント Project-A 内のインスタンス ファミリを管理できるようにします。", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "Oracle Cloud Infrastructure（OCI）DB システムをプロビジョニングする際に作成する必要があるのはどれですか。",
+        choices: [
+            { text: "オブジェクトストレージのバケット", correct: false },
+            { text: "コンピューティングインスタンス", correct: false },
+            { text: "仮想クラウドネットワーク", correct: true },
+            { text: "コンパートメント", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "Oracle Cloud Agent は、コンピューティング・インスタンスで実行されるプラグインを管理する軽量のプロセスです。有効な Oracle Cloud Agent プラグイン名ではないのはどれですか。",
+        choices: [
+            { text: "OS 管理サービスエージェント", correct: false },
+            { text: "ライブ マイグレーション エージェント", correct: true },
+            { text: "バスティオン", correct: false },
+            { text: "インスタンスの実行コマンドの計算", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "Oracle Cloud Infrastructure（OCI）ブロック・ボリューム・サービスでのボリュームのクローン作成に関して正しいのは次のどれですか。",
+        choices: [
+            { text: "ボリュームを複製する前に、ボリュームを切り離す必要があります。", correct: false },
+            { text: "ボリュームのクローンを別のリージョンに作成できます。", correct: false },
+            { text: "ボリュームのクローン作成時にブロック ボリュームのサイズを変更できます。", correct: true },
+            { text: "クローンの作成は、ボリュームのバックアップの作成よりも時間がかかります。", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "Oracle Cloud Infrastructure（OCI）でサイト間 VPN を設定する主な利点は次の 2 つですか。",
+        choices: [
+            { text: "サイト間 VPN を設定すると、OCI は冗長 VPN トンネルをプロビジョニングします。", correct: true },
+            { text: "Site‑to‑Site VPN をセットアップする場合、標準静的ルーティングまたは動的ルーティング（BGP）を使用するように構成できます。", correct: true },
+            { text: "サイト間 VPN をセットアップすると、一貫したネットワーク エクスペリエンスを提供するプライベート接続が作成されます。", correct: false },
+            { text: "サイト間 VPN を設定する場合、帯域は 2 Gbps を超える高速を提供できます。", correct: false }
+        ],
+        note: "正解は2つあります。"
+    },
+    {
+        question: "あなたは会社のクラウド アーキテクトとして、CEO からスタッフ ミーティングに招待されました。彼らは、Oracle Cloud Infrastructure（OCI）をロンドンの別のクラウド・プロバイダに相互接続することについて、いくつかの特定の要件とともに意見を求めています。他のクラウド プロバイダの Autonomous Data Warehouse ML 機能を活用できるようにしたいと考えています。OCI と他のクラウド プロバイダ間の接続は、できるだけ早くプロビジョニングする必要があります。接続は高帯域幅と予測可能なパフォーマンスを提供する必要があります。",
+        choices: [
+            { text: "Google クラウド", correct: false },
+            { text: "デジタルオーシャン", correct: false },
+            { text: "アリババクラウド", correct: false },
+            { text: "アマゾン ウェブ サービス", correct: false },
+            { text: "Microsoft Azure", correct: true },
+            { text: "OCI", correct: false },
+            { text: "IBM クラウド", correct: false }
+        ],
+        note: ""
+    },
+    {
+        question: "あなたはソリューション・アーキテクトとして、オブジェクトのバージョニングに関する Oracle Cloud Infrastructure（OCI）のオブジェクト・ストレージ機能を顧客に紹介しています。OCI オブジェクト・ストレージのバージョニングに関して正しいのはどれですか。",
+        choices: [
+            { text: "オブジェクトのバージョニングは、偶発的または悪意のあるオブジェクトの更新に対するデータ保護を提供しません。", correct: false },
+            { text: "バケットのオブジェクトのバージョニングはデフォルトで無効になっています。", correct: true },
+            { text: "バージョニングが有効なバケットでは、バケット内にオブジェクトの最新バージョンが常に存在します。", correct: false },
+            { text: "バージョニングが有効な場合、オブジェクトはバケットから物理的に削除されます。", correct: false }
+        ],
+        note: ""
+    }
+];
+
+// ---ここから下はJavaScriptのロジックです---
+
+const quizContent = document.getElementById('quiz-content');
+const resultsContainer = document.getElementById('results-container');
+const questionNumberEl = document.getElementById('question-number');
+const questionEl = document.getElementById('question');
+const choicesEl = document.getElementById('choices');
+const noteEl = document.getElementById('note');
+const feedbackEl = document.getElementById('feedback');
+const nextBtn = document.getElementById('next-btn');
+const restartBtn = document.getElementById('restart-btn');
+const scoreEl = document.getElementById('score-container');
+const finalScoreEl = document.getElementById('final-score');
+const finalMessageEl = document.getElementById('final-message');
+
+let currentQuiz = 0;
+let score = 0;
+let answered = false;
+
+/**
+ * Fisher-Yates (aka Knuth) Shuffle.
+ * 配列の要素をシャッフルします。
+ * @param {Array} array シャッフルする配列
+ */
+function shuffleArray(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+}
+
+function startQuiz() {
+    currentQuiz = 0;
+    score = 0;
+    
+    // 問題の配列をシャッフル
+    shuffleArray(quizzes);
+    
+    scoreEl.textContent = `スコア: 0`;
+    resultsContainer.style.display = 'none';
+    quizContent.style.display = 'block';
+    loadQuiz();
+}
+
+
+function loadQuiz() {
+    answered = false;
+    feedbackEl.textContent = '';
+    noteEl.textContent = '';
+    nextBtn.style.display = 'none';
+
+    const currentQuizData = quizzes[currentQuiz];
+    
+    // 選択肢の配列をシャッフル
+    shuffleArray(currentQuizData.choices);
+
+    questionNumberEl.textContent = `問題 ${currentQuiz + 1} / ${quizzes.length}`;
+    questionEl.textContent = currentQuizData.question;
+    choicesEl.innerHTML = '';
+
+    currentQuizData.choices.forEach(choice => {
+        const li = document.createElement('li');
+        // 元のA,B,C..のラベルはランダム化により意味がなくなるため削除
+        li.textContent = choice.text;
+        li.classList.add('choice');
+        li.dataset.correct = choice.correct;
+        li.addEventListener('click', selectAnswer);
+        choicesEl.appendChild(li);
+    });
+
+    if (currentQuizData.note) {
+        noteEl.textContent = currentQuizData.note;
+    }
+}
+
+function selectAnswer(e) {
+    if (answered) return;
+    answered = true;
+
+    const selectedChoice = e.target.closest('.choice');
+    const correct = selectedChoice.dataset.correct === 'true';
+
+    // 正解が1つの問題で正解した場合のみスコアを加算
+    const correctAnswersCount = quizzes[currentQuiz].choices.filter(c => c.correct).length;
+    if (correct && correctAnswersCount === 1) {
+        score++;
+    }
+
+    if (correct) {
+        feedbackEl.textContent = '正解！';
+        feedbackEl.style.color = '#0f5132';
+    } else {
+        feedbackEl.textContent = '不正解...';
+        feedbackEl.style.color = '#842029';
+    }
+
+    Array.from(choicesEl.children).forEach(choiceEl => {
+        choiceEl.classList.add('disabled');
+        if (choiceEl.dataset.correct === 'true') {
+            choiceEl.classList.add('correct');
+        } else if (choiceEl === selectedChoice) {
+            choiceEl.classList.add('incorrect');
+        }
+    });
+    
+    // スコアの分母を単一正解の問題数に限定して計算
+    const singleAnswerQuestions = quizzes.filter(q => q.choices.filter(c => c.correct).length === 1).length;
+    scoreEl.textContent = `スコア: ${score} / ${singleAnswerQuestions > 0 ? singleAnswerQuestions : quizzes.length}`;
+    nextBtn.style.display = 'inline-block';
+}
+
+
+function showResults() {
+    quizContent.style.display = 'none';
+    resultsContainer.style.display = 'block';
+    
+    const singleAnswerQuestions = quizzes.filter(q => q.choices.filter(c => c.correct).length === 1).length;
+    const totalQuestionsForScore = singleAnswerQuestions > 0 ? singleAnswerQuestions : quizzes.length;
+
+    finalScoreEl.textContent = `あなたのスコア: ${score} / ${totalQuestionsForScore}`;
+    
+    const percentage = totalQuestionsForScore > 0 ? (score / totalQuestionsForScore) * 100 : 0;
+    let message = '';
+    if (percentage === 100) {
+        message = '素晴らしい！全問正解です！';
+    } else if (percentage >= 80) {
+        message = '優秀です！あともう少し！';
+    } else if (percentage >= 60) {
+        message = '良い調子です。復習して完璧を目指しましょう！';
+    } else {
+        message = 'まだ伸びしろがありますね。頑張りましょう！';
+    }
+    finalMessageEl.textContent = message;
+}
+
+nextBtn.addEventListener('click', () => {
+    currentQuiz++;
+    if (currentQuiz < quizzes.length) {
+        loadQuiz();
+    } else {
+        showResults();
+    }
+});
+
+restartBtn.addEventListener('click', startQuiz);
+
+// 最初のクイズを読み込む
+startQuiz();
+</script>
+
+</body>
+</html>
